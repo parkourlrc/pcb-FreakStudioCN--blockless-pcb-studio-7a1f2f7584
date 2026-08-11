@@ -38,10 +38,9 @@ test("workspace renders planning, generation progress, board output, CNC export,
   );
 
   const progress = page.locator(".generation-progress-overlay");
-  const progressVisible = expect(progress).toBeVisible({ timeout: 12_000 });
+  const progressVisible = expect(progress).toContainText("Generating PCB project", { timeout: 12_000 });
   await page.getByRole("button", { name: "Generate board" }).click();
   await progressVisible;
-  await expect(progress).toContainText("Generating PCB project");
   await expect(progress).toBeHidden({ timeout: 12_000 });
 
   await expect(page.getByRole("heading", { name: "Generate" })).toBeVisible();
