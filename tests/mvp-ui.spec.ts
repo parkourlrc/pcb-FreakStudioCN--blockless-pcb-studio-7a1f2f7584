@@ -47,11 +47,16 @@ test("workspace renders planning, generation progress, board output, CNC export,
   await expect(page.getByRole("heading", { name: "KiCad output / interactive sketch" })).toBeVisible();
   await expect(page.locator(".kicad-route-view")).toBeVisible();
   await expect(page.getByText("KRT autorouted .kicad_pcb")).toBeVisible();
+  await expect(page.locator(".workspace-rail")).toContainText("0 fail");
+  await page.getByRole("tab", { name: "Sourcing" }).click();
+  await expect(page.getByText("Place the MCU centrally to shorten average interface routes.")).toBeVisible();
+  await expect(page.getByText("备选采购")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Bottom B.Cu" }).click();
   await expect(page.locator(".kicad-route-view")).toBeVisible();
 
   await page.getByRole("button", { name: "Interactive sketch" }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
   await expect(page.locator(".visual-panel .board-svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Regenerate PCB routing" })).toBeVisible();
 
@@ -70,16 +75,21 @@ test("workspace renders planning, generation progress, board output, CNC export,
 
   await page.getByRole("button", { name: "Generate" }).click();
   await expect(page.getByRole("heading", { name: "KiCad output / interactive sketch" })).toBeVisible();
+  await page.getByRole("tab", { name: "Sourcing" }).click();
   await expect(page.locator(".mini-board .board-svg")).toBeVisible();
-  await page.locator(".mini-board .draggable-module").first().dragTo(page.locator(".mini-board .board-svg"), {
-    targetPosition: { x: 260, y: 220 },
+  const placedModule = page.locator(".mini-board .draggable-module").first();
+  const placementBeforeDrag = await placedModule.getAttribute("transform");
+  await placedModule.dragTo(page.locator(".mini-board .board-svg"), {
+    force: true,
+    targetPosition: { x: 120, y: 120 },
   });
-  await expect(page.locator(".mini-board .board-svg .draggable-module").first()).toBeVisible();
+  await expect(placedModule).not.toHaveAttribute("transform", placementBeforeDrag ?? "");
 
   const exportButton = page.getByRole("button", { name: "Export" });
   await exportButton.scrollIntoViewIfNeeded();
   await exportButton.click({ force: true });
   await expect(page.getByRole("heading", { name: "3D board preview" })).toBeVisible();
+  await expect(page.getByText("KiCad ERC/DRC is authoritative before fabrication.", { exact: false })).toBeVisible();
   await expect(page.locator(".three-host canvas")).toBeVisible();
   await page.waitForTimeout(500);
   expect(await sampledCanvasHasPaint(page)).toBe(true);

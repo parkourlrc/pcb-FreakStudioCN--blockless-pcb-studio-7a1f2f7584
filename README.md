@@ -12,7 +12,7 @@ Blockless PCB Studio is a browser-based prototype for building products from rev
 
 The browser workspace can:
 
-- match a natural-language brief to one of 13 curated product cases;
+- match a natural-language brief to one of 12 curated product cases;
 - select compatible ESP32, sensor, radio, power, display, storage, and connector modules;
 - generate deterministic placement constraints, keepouts, nets, and an editable routing sketch;
 - preview the board and a generated enclosure in 2D and 3D;
@@ -27,8 +27,9 @@ The optional KiCad host flow goes further: it creates real `.kicad_pcb` files, r
 
 This repository is an MVP, not a general-purpose or fabrication-ready AI PCB designer.
 
-- The current browser planner does not call an LLM. It scores the prompt against 13 curated cases and applies deterministic module, placement, and routing rules.
+- The current browser planner does not call an LLM. It scores the prompt against 12 curated cases and applies deterministic module, placement, and routing rules.
 - The interactive browser routes are design sketches. The KiCad host flow is the source of real copper geometry.
+- Browser-side net, trace-width, and clearance entries describe design intent or preview geometry; they are not KiCad ERC/DRC results. KiCad ERC/DRC remains authoritative.
 - The JLC EDA export is a structured demo subset, not a native production project.
 - The checked-in `*-krt-drc.rpt` reports show 0 DRC violations and 0 unconnected pads for the two routed demos. The pre-routing reports intentionally show unresolved connectivity, and several checks in the routed reports are excluded. Always review the board, footprints, rules, and manufacturing outputs before fabrication.
 
@@ -87,7 +88,7 @@ The AI boundary is deliberately narrow: language models can propose module choic
 
 ## Demo cases
 
-The browser contains 13 curated briefs. Two have complete checked-in KiCad host outputs:
+The browser contains 12 curated briefs. Two have complete checked-in KiCad host outputs:
 
 - Long-range battery-powered environmental node: ESP32, LoRa, BME280/SHT31, LiPo charging, battery connector, and I2C expansion.
 - Desktop air-quality monitor: ESP32, SGP30, BME280, OLED, USB-C power, and I2C expansion.

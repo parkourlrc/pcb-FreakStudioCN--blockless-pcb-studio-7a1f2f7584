@@ -13,6 +13,7 @@ import { buildHarvestProfiles } from "./engine/harvester";
 import { clampPlacement, getPinPoint, pcbToScene } from "./engine/geometry";
 import { routeNets } from "./engine/router";
 import { checkDesign } from "./engine/checker";
+import { placementRole } from "./engine/placer";
 import {
   buildEnclosureOpenScad,
   buildEnclosureSpec,
@@ -47,6 +48,7 @@ type BoardLayer = "top" | "bottom";
 type KicadPreviewTab = BoardLayer | "appearance";
 type SketchView = BoardLayer | "three";
 type GeneratePreviewMode = "kicad" | "interactive" | "enclosure";
+type GenerateInspectorTab = "selection" | "mechanical" | "sourcing";
 type RouteRunStatus = "idle" | "running" | "ok" | "error";
 type Locale = "zh" | "en";
 type RouteMessageKey = "idle" | "running" | "ok" | "waitServer" | "waitBackend" | "error";
@@ -452,7 +454,7 @@ function SourceCard({ module, active = false, locale }: { module: HardwareModule
         <p>{module.connector}</p>
         <div className="source-card-badges">
           <span>{amazon?.hint ?? t("Amazon", "Amazon")}</span>
-          <span>{lcsc?.hint ?? t("LCSC", "LCSC")}</span>
+          <span>{locale === "en" ? lcsc?.label ?? "LCSC" : lcsc?.hint ?? "LCSC"}</span>
         </div>
         <div className="source-card-actions">
           {amazon ? (
@@ -1097,7 +1099,7 @@ function Board3D({
     const width = host.clientWidth;
     const height = Math.max(320, host.clientHeight);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#f7faf8");
+    scene.background = new THREE.Color("#171a18");
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 1000);
     camera.position.set(0, 94, 78);
@@ -1532,7 +1534,7 @@ function Enclosure3D({
     const width = host.clientWidth;
     const height = Math.max(420, host.clientHeight);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#f7faf8");
+    scene.background = new THREE.Color("#171a18");
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
     camera.position.set(42, 55, 86);
@@ -1553,7 +1555,7 @@ function Enclosure3D({
 
     const ambient = new THREE.AmbientLight(0xffffff, 1.35);
     const key = new THREE.DirectionalLight(0xffffff, 1.45);
-    const rim = new THREE.DirectionalLight(0x92d9ff, 0.7);
+    const rim = new THREE.DirectionalLight(0xb4c8bb, 0.7);
     key.position.set(40, 70, 45);
     rim.position.set(-50, 45, -30);
     scene.add(ambient, key, rim);
@@ -2190,6 +2192,7 @@ function GenerateView({
 }) {
   const t = (zh: string, en: string) => bilingual(locale, zh, en);
   const [previewMode, setPreviewMode] = useState<GeneratePreviewMode>("kicad");
+  const [inspectorTab, setInspectorTab] = useState<GenerateInspectorTab>("selection");
   const [kicadTab, setKicadTab] = useState<KicadPreviewTab>("top");
   const [sketchView, setSketchView] = useState<SketchView>("top");
   const [selectedModuleId, setSelectedModuleId] = useState(design.placements[0]?.moduleId ?? "");
@@ -2502,21 +2505,22 @@ function GenerateView({
           )}
           <GenerateMotionOverlay design={design} phase={assemblyPhase} locale={locale} />
         </div>
-        <div className="active-module-dock">
-          <div className="panel-head">
-            <div>
-              <p className="eyebrow">{t("当前模块", "Active module")}</p>
-              <h2>{selectedModule?.name ?? t("模块检查器", "Module inspector")}</h2>
-            </div>
-            {selectedModule ? <span className={`module-status ${selectedModule.reviewStatus}`}>{statusLabel(selectedModule.reviewStatus, locale)}</span> : null}
-          </div>
-          {selectedModule ? <ModuleInspector module={selectedModule} locale={locale} /> : <p className="module-inspector-empty">{t("未选择模块。", "No module selected.")}</p>}
-        </div>
       </section>
       </div>
-      <div className="generate-side">
+      <div className="generate-side" data-inspector-tab={inspectorTab}>
+      <div className="inspector-tabs" role="tablist" aria-label={t("工作台检查器", "Workbench inspector")}>
+        <button role="tab" aria-selected={inspectorTab === "selection"} className={inspectorTab === "selection" ? "active" : ""} onClick={() => setInspectorTab("selection")}>
+          {t("当前选择", "Selection")}
+        </button>
+        <button role="tab" aria-selected={inspectorTab === "mechanical"} className={inspectorTab === "mechanical" ? "active" : ""} onClick={() => setInspectorTab("mechanical")}>
+          {t("结构", "Mechanical")}
+        </button>
+        <button role="tab" aria-selected={inspectorTab === "sourcing"} className={inspectorTab === "sourcing" ? "active" : ""} onClick={() => setInspectorTab("sourcing")}>
+          {t("采购", "Sourcing")}
+        </button>
+      </div>
       <section className="panel pcb-control-panel">
-        <h2>{t("设计与采购", "Design and sourcing")}</h2>
+        <h2>{t("布局控制", "Layout controls")}</h2>
         <div className="control-strip">
           <button className="primary" onClick={() => void regeneratePcbRouting()} disabled={routeRun.status === "running"}>
             {routeRun.status === "running" ? t("正在生成...", "Generating...") : t("重新生成 PCB 布线", "Regenerate PCB routing")}
@@ -2539,33 +2543,53 @@ function GenerateView({
             <input type="checkbox" checked={snapToGrid} onChange={(event) => setSnapToGrid(event.target.checked)} />
             {t("2.54mm 吸附", "2.54 mm snap")}
           </label>
-          <button className={holePlacementEnabled ? "active-tool" : ""} onClick={() => setHolePlacementEnabled((current) => !current)}>
-            {holePlacementEnabled ? t("固定孔放置中", "Mounting-hole placement on") : t("放置固定孔", "Place mounting holes")}
-          </button>
-          <label className="number-control">
-            {t("孔径", "Hole diameter")}
-            <input
-              aria-label={t("固定孔孔径", "Mounting hole diameter")}
-              type="number"
-              min="2"
-              max="5"
-              step="0.1"
-              value={holeDiameterMm}
-              onChange={(event) => {
-                const next = Math.min(5, Math.max(2, Number(event.target.value) || holeDiameterMm));
-                setHoleDiameterMm(next);
-                setMountingHoles((current) => current.map((hole) => ({ ...hole, diameterMm: next })));
-              }}
-            />
-            mm
-          </label>
-          <button onClick={() => setMountingHoles(defaultMountingHoles(design.boardSizeMm, holeDiameterMm))}>
-            {t("四角孔", "Corner holes")}
-          </button>
-          <button onClick={() => setMountingHoles((current) => current.slice(0, -1))} disabled={mountingHoles.length === 0}>
-            {t("撤销孔", "Undo hole")}
-          </button>
+          <details className="advanced-controls">
+            <summary>{t("固定孔", "Mounting holes")}</summary>
+            <div>
+              <button className={holePlacementEnabled ? "active-tool" : ""} onClick={() => setHolePlacementEnabled((current) => !current)}>
+                {holePlacementEnabled ? t("固定孔放置中", "Placement on") : t("放置固定孔", "Place holes")}
+              </button>
+              <label className="number-control">
+                {t("孔径", "Diameter")}
+                <input
+                  aria-label={t("固定孔孔径", "Mounting hole diameter")}
+                  type="number"
+                  min="2"
+                  max="5"
+                  step="0.1"
+                  value={holeDiameterMm}
+                  onChange={(event) => {
+                    const next = Math.min(5, Math.max(2, Number(event.target.value) || holeDiameterMm));
+                    setHoleDiameterMm(next);
+                    setMountingHoles((current) => current.map((hole) => ({ ...hole, diameterMm: next })));
+                  }}
+                />
+                mm
+              </label>
+              <button onClick={() => setMountingHoles(defaultMountingHoles(design.boardSizeMm, holeDiameterMm))}>
+                {t("四角孔", "Corner holes")}
+              </button>
+              <button onClick={() => setMountingHoles((current) => current.slice(0, -1))} disabled={mountingHoles.length === 0}>
+                {t("撤销孔", "Undo hole")}
+              </button>
+            </div>
+          </details>
         </div>
+      </section>
+      <section className="panel active-module-dock">
+        <div className="panel-head">
+          <div>
+            <p className="eyebrow">{t("当前模块", "Active module")}</p>
+            <h2>{selectedModule?.name ?? t("模块检查器", "Module inspector")}</h2>
+          </div>
+          {selectedModule ? <span className={`module-status ${selectedModule.reviewStatus}`}>{statusLabel(selectedModule.reviewStatus, locale)}</span> : null}
+        </div>
+        {selectedModule ? (
+          <details className="module-details">
+            <summary>{t("模块资料与采购", "Module details and sourcing")}</summary>
+            <ModuleInspector module={selectedModule} locale={locale} />
+          </details>
+        ) : <p className="module-inspector-empty">{t("未选择模块。", "No module selected.")}</p>}
       </section>
       <section className="panel enclosure-cad-panel">
         <div className="panel-head">
@@ -2737,7 +2761,7 @@ function GenerateView({
         <div className="reason-list">
           {design.placements.map((placement) => (
             <p key={placement.moduleId}>
-              <strong>{moduleById(placement.moduleId).name}</strong>：{placement.role}
+              <strong>{moduleById(placement.moduleId).name}</strong>{t("：", ": ")}{placementRole(placement.moduleId, locale)}
             </p>
           ))}
         </div>
@@ -3190,8 +3214,9 @@ function ExportView({ design, locale }: { design: BoardDesign; locale: Locale })
           <button onClick={() => downloadText("report.json", reportJson, "application/json")}>{t("检查报告", "Check report")}</button>
         </div>
         <div className="checks">
-          <CheckList title="ERC" items={design.report.erc} />
-          <CheckList title="DRC" items={design.report.drc} />
+          <p className="scope-note">{t("浏览器检查仅验证设计意图和预览几何；制造前必须以 KiCad ERC/DRC 为准。", "Browser checks cover design intent and preview geometry only. KiCad ERC/DRC is authoritative before fabrication.")}</p>
+          <CheckList title={t("设计意图 / 网络表", "Design intent / netlist")} items={design.report.erc} />
+          <CheckList title={t("浏览器几何 / 走线意图", "Browser geometry / routing intent")} items={design.report.drc} />
           <CheckList title="DFM" items={design.report.dfm} />
         </div>
       </section>
@@ -3532,6 +3557,7 @@ export default function App() {
             <div>
               <p className="eyebrow">{t("当前视图", "Active view")}</p>
               <h2>{stageTitle}</h2>
+              <span className="stage-project">{projectTitle}</span>
             </div>
             <div className="stage-metrics">
               <span>{t(`${design.selectedModules.length} 个模块`, `${design.selectedModules.length} modules`)}</span>
@@ -3574,7 +3600,7 @@ export default function App() {
       </div>
 
       <footer>
-        <span>{t("工作流：商用模块库 + 接口匹配 + KiCad/KRT 布线校验", "Workflow: commercial module library + interface matching + KiCad/KRT routing checks")}</span>
+        <span>{t("工作流：商用模块库 + 接口匹配 + 浏览器意图预览 + 可选 KiCad/KRT 校验", "Workflow: commercial module library + interface matching + browser intent preview + optional KiCad/KRT verification")}</span>
         <span>{t("输出：JLC EDA 工程包、BOM、检查报告、3D 预览和 CAM/CNC 刀路", "Output: JLC EDA package, BOM, check report, 3D preview, and CAM/CNC toolpaths")}</span>
       </footer>
     </main>
