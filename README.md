@@ -4,7 +4,7 @@ Turn a product brief into a modular PCB backplane concept, then inspect the modu
 
 [Apache-2.0 licensed](LICENSE) · English UI by default · Chinese UI included
 
-[![Watch the 30-second Blockless PCB Studio launch demo](docs/media/launch-thumbnail.png)](docs/media/launch-demo.mp4)
+![Interactive 3D workbench](docs/media/workbench-3d.png)
 
 ## What it does
 
