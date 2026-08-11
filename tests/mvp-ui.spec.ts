@@ -37,9 +37,10 @@ test("workspace renders planning, generation progress, board output, CNC export,
     "Build a battery-powered long-range environmental node with ESP32, LoRa, a temperature/humidity sensor, LiPo charging, and I2C expansion.",
   );
 
-  await page.getByRole("button", { name: "Generate board" }).click();
   const progress = page.locator(".generation-progress-overlay");
-  await expect(progress).toBeVisible();
+  const progressVisible = expect(progress).toBeVisible({ timeout: 12_000 });
+  await page.getByRole("button", { name: "Generate board" }).click();
+  await progressVisible;
   await expect(progress).toContainText("Generating PCB project");
   await expect(progress).toBeHidden({ timeout: 12_000 });
 
