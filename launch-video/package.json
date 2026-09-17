@@ -1,0 +1,25 @@
+{
+  "name": "blockless-launch-video",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "audio": "node scripts/generate-sound-v2.mjs",
+    "typecheck": "tsc --noEmit",
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts Blockless-Real-Launch out/poster-v2.png --frame=0",
+    "preview": "remotion render src/index.ts Blockless-Real-Launch out/blockless-real-preview.mp4 --codec=h264 --crf=18 --image-format=jpeg --audio-codec=aac",
+    "render": "remotion render src/index.ts Blockless-Real-Launch out/blockless-real-launch.mp4 --codec=h264 --crf=14 --image-format=png --audio-codec=aac"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.448",
+    "@remotion/shapes": "4.0.448",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "remotion": "4.0.448"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.10",
+    "@types/react-dom": "19.0.4",
+    "typescript": "5.8.2"
+  }
+}
